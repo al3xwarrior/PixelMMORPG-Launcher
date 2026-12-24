@@ -37,7 +37,7 @@
 	},
 	"plugins": {
 		"updater": {
-			"pubkey": "",
+			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ3NUFFNUI0ODU3NDRFRjYKUldUMlRuU0Z0T1ZhUnd0MGRmWHZJTVl1RnhKMlUvc0c4Y1FBSG84alk2VERRNi95NEpyYXczSXMK",
 			"endpoints": ["https://github.com/al3xwarrior/PixelMMORPG-Launcher/releases/latest/download/latest.json"],
 			"windows": { "installMode": "passive" }
 		}
