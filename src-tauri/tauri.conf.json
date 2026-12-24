@@ -1,0 +1,45 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "PixelMMORPG",
+	"version": "1.0.0",
+	"identifier": "com.pixelmmorpg.launcher",
+	"build": {
+		"beforeDevCommand": "npm run dev",
+		"beforeBuildCommand": "npm run build",
+		"devUrl": "http://127.0.0.1:5180",
+		"frontendDist": "../dist"
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "PixelMMORPG",
+				"width": 1120,
+				"height": 630,
+				"resizable": false,
+				"maximizable": false,
+				"center": true,
+				"decorations": false,
+				"backgroundColor": "#54301f"
+			}
+		],
+		"security": {
+			"csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src ipc: http://ipc.localhost"
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": ["nsis", "appimage", "app", "dmg"],
+		"createUpdaterArtifacts": true,
+		"category": "Game",
+		"icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+		"macOS": { "signingIdentity": "-", "minimumSystemVersion": "11.0" },
+		"windows": { "nsis": { "installMode": "currentUser", "installerIcon": "icons/icon.ico", "installerHooks": "uninstall.nsh" } }
+	},
+	"plugins": {
+		"updater": {
+			"pubkey": "",
+			"endpoints": ["https://github.com/al3xwarrior/PixelMMORPG-Launcher/releases/latest/download/latest.json"],
+			"windows": { "installMode": "passive" }
+		}
+	}
+}

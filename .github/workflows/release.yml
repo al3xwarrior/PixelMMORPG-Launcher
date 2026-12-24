@@ -1,0 +1,73 @@
+# Builds the launcher for all three systems, as a draft release in this repo. Once you publish the
+# draft, launchers update themselves to it. See Docs/Launcher.md in the Game folder.
+name: Release launcher
+run-name: Release launcher ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 1.0.1. It must be higher than the last one"
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.draft.outputs.release }}
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: draft
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a version like 1.0.1"; exit 1; }
+          [ -n "$KEY" ] || { echo "There is no signing key. Run Set Up Keys.cmd"; exit 1; }
+          jq -e '.plugins.updater.pubkey != ""' src-tauri/tauri.conf.json || { echo "Push tauri.conf.json after Set Up Keys.cmd"; exit 1; }
+          if gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' | grep -qx "v$VERSION"; then
+            echo "There is a release or draft v$VERSION already"; exit 1
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Launcher $VERSION" \
+            --notes "Windows: the .exe. Mac: the .dmg. Linux: the .AppImage. The other files are for the launcher itself."
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id")
+          [ -n "$id" ] && echo "release=$id" >> "$GITHUB_OUTPUT"
+  build:
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, args: "--bundles nsis" }
+          # The oldest one GitHub has: an AppImage only runs on systems at least as new.
+          - { os: ubuntu-22.04, args: "--bundles appimage" }
+          - { os: macos-latest, args: "--target universal-apple-darwin --bundles app,dmg" }
+      # They all add to the same latest.json.
+      max-parallel: 1
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - run: npm ci
+      - shell: bash
+        run: |
+          node -e 'const fs=require("fs"),f="src-tauri/tauri.conf.json",c=JSON.parse(fs.readFileSync(f));c.version=process.env.VERSION;fs.writeFileSync(f,JSON.stringify(c,null,"\t"))'
+      - uses: tauri-apps/tauri-action@action-v1.0.1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.prepare.outputs.release }}
+          args: ${{ matrix.args }}

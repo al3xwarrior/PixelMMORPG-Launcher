@@ -1,0 +1,25 @@
+[package]
+name = "pixel-update"
+description = "Installs, updates and starts the game. No window: that is src-tauri."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.22"
+blake3.workspace = true
+futures-util = "0.3"
+hex.workspace = true
+minisign-verify = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+minisign = "0.11"
+pixel-pack = { path = "../pack" }
+tempfile = "3"
+tokio = { version = "1", features = ["net", "io-util"] }

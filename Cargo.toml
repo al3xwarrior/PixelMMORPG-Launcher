@@ -1,0 +1,27 @@
+[workspace]
+members = ["core", "pack", "src-tauri"]
+resolver = "3"
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+blake3 = "1.8"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process"] }
+zstd = "0.14"
+
+[profile.dev]
+debug = "line-tables-only"
+# Hashing and unpacking hundreds of MB is far too slow without this.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+strip = true
+lto = "thin"

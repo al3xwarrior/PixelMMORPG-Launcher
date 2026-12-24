@@ -1,0 +1,25 @@
+[package]
+name = "pixel-launcher"
+description = "PixelMMORPG launcher"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow.workspace = true
+base64 = "0.22"
+futures-util = "0.3"
+pixel-update = { path = "../core" }
+reqwest = { version = "0.13", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
