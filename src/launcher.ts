@@ -1,7 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 
 // What src-tauri/src/main.rs answers.
-export type Home = { launcher: string; installed: string | null; protocol: number | null };
+export type Home = { directx: boolean; launcher: string; installed: string | null; protocol: number | null };
 export type Newest = { version: string; date: string; notes: string; outdated: boolean };
 export type Server = { server: boolean; protocol: number | null; online: number };
 export type Story = { headline: string; text: string; date: string; picture: string | null };
@@ -27,8 +27,8 @@ export const signOut = () => invoke<void>('sign_out');
 export const renew = (tell: (now: Progress) => void) => invoke<void>('renew', { tell: telling(tell) });
 export const install = (repair: boolean, tell: (now: Progress) => void) =>
 	invoke<void>('install', { repair, tell: telling(tell) });
-/** Starts the game and closes the launcher. offline: with the character that only exists on this computer. */
-export const play = (offline: boolean) => invoke<void>('play', { offline });
+/** Starts the game and closes the launcher. offline: with the character that only exists on this computer. directx: instead of Vulkan. */
+export const play = (offline: boolean, directx: boolean) => invoke<void>('play', { offline, directx });
 
 const MB = 1024 * 1024;
 export const size = (bytes: number) => (bytes < 10 * MB ? (bytes / MB).toFixed(1) : Math.round(bytes / MB)) + ' MB';

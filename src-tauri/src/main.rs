@@ -41,6 +41,8 @@ fn problem(err: anyhow::Error) -> String {
 
 #[derive(Serialize)]
 struct Home {
+    /// Whether this computer can use DirectX.
+    directx: bool,
     launcher: String,
     installed: Option<String>,
     protocol: Option<u32>,
@@ -50,6 +52,7 @@ struct Home {
 fn home(app: AppHandle, desk: State<Desk>) -> Home {
     let current = desk.launcher.state().current;
     Home {
+        directx: cfg!(windows),
         launcher: app.package_info().version.to_string(),
         protocol: current.as_ref().map(|game| game.protocol),
         installed: current.map(|game| game.version),
@@ -107,7 +110,7 @@ async fn install(desk: State<'_, Desk>, repair: bool, tell: Channel<Progress>) -
 }
 
 #[tauri::command]
-async fn play(app: AppHandle, desk: State<'_, Desk>, offline: bool) -> Answer<()> {
+async fn play(app: AppHandle, desk: State<'_, Desk>, offline: bool, directx: bool) -> Answer<()> {
     let _busy = desk.busy.lock().await;
     let mut options = vec![];
     let mut login = None;
@@ -120,7 +123,16 @@ async fn play(app: AppHandle, desk: State<'_, Desk>, offline: bool) -> Answer<()
             options.extend(["--site".into(), site]);
         }
     }
-    desk.launcher.play(&options, login).await.map_err(problem)?;
+    // The game uses Vulkan by itself, which not every PC can.
+    let engine: &[&str] = if cfg!(windows) && directx {
+        &["--rendering-driver", "d3d12"]
+    } else {
+        &[]
+    };
+    desk.launcher
+        .play(engine, &options, login)
+        .await
+        .map_err(problem)?;
     app.exit(0);
     Ok(())
 }

@@ -44,6 +44,9 @@
 	let hit = $state(false);
 	let still = $state(localStorage.getItem('still') === 'yes');
 
+	/** For PCs where Vulkan doesn't work. Only Windows has the choice. */
+	let directx = $state(localStorage.getItem('graphics') === 'directx');
+
 	const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 	const shown = $derived(stories.length ? stories : [FIRST]);
 	const story = $derived(shown[turned % shown.length]);
@@ -137,7 +140,7 @@
 		phase = 'starting';
 		problem = '';
 		try {
-			await launcher.play(offline);
+			await launcher.play(offline, directx);
 		} catch (err) {
 			problem = `${err}`;
 			phase = before;
@@ -201,6 +204,11 @@
 	function toggleThrow() {
 		still = !still;
 		localStorage.setItem('still', still ? 'yes' : 'no');
+	}
+
+	function toggleGraphics() {
+		directx = !directx;
+		localStorage.setItem('graphics', directx ? 'directx' : 'vulkan');
 	}
 
 	const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -353,6 +361,9 @@
 	<div class="options">
 		<button disabled={phase !== 'ready' || !release} onclick={() => install(true)}>Repair game</button>
 		<button onclick={toggleThrow}>{still ? 'Throw the paper when opening' : "Don't throw the paper"}</button>
+		{#if home?.directx}
+			<button onclick={toggleGraphics}>Graphics: {directx ? 'DirectX 12' : 'Vulkan'}<small>{directx ? 'Switch to Vulkan' : "Game won't start? Switch to DirectX 12"}</small></button>
+		{/if}
 		{#if home}<p>Launcher {home.launcher}</p>{/if}
 	</div>
 {/if}
@@ -475,6 +486,7 @@
 	.bar button:last-child:hover { background: var(--red); }
 	.options { position: absolute; right: 0; top: 34px; width: 250px; padding: 6px 0 8px; color: #f3e4c4; background: #1f0f09f2; }
 	.options button, .options p { display: block; width: 100%; padding: 7px 16px; text-align: left; }
+	.options small { display: block; font-size: 12px; opacity: 0.75; }
 	.options button:hover:enabled { background: #5b3220; }
 	.options button:disabled { opacity: 0.45; }
 	.options p { font-size: 13px; opacity: 0.75; }

@@ -272,9 +272,10 @@ impl Launcher {
         }
     }
 
-    /// Starts the game, and comes back once it is running. options: for the game itself. login: the
+    /// Starts the game, and comes back once it is running. engine: options for Godot.
+    /// options: for the game itself. login: the
     /// token to play online with. It isn't an option, since anyone on this computer can see those.
-    pub async fn play(&self, options: &[String], login: Option<String>) -> Result<()> {
+    pub async fn play(&self, engine: &[&str], options: &[String], login: Option<String>) -> Result<()> {
         let installed = self.state().current.context("The game isn't installed yet")?;
         let folder = self.versions().join(&installed.folder);
         let mut command = tokio::process::Command::new(folder.join(self.index(&installed)?.launch));
@@ -284,6 +285,7 @@ impl Launcher {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .env_remove(LOGIN);
+        command.args(engine);
         if !options.is_empty() {
             command.arg("--").args(options);
         }
@@ -293,7 +295,11 @@ impl Launcher {
         own_programs(command.as_std_mut());
         let mut game = command.spawn().context("Can't start the game. Try Repair")?;
         match tokio::time::timeout(STARTING, game.wait()).await {
-            Ok(Ok(ended)) if !ended.success() => Err(anyhow!("The game closed right away. Try Repair")),
+            Ok(Ok(ended)) if !ended.success() => Err(anyhow!(if cfg!(windows) {
+                "The game closed right away. Open the gear and switch the graphics, or try Repair"
+            } else {
+                "The game closed right away. Try Repair"
+            })),
             _ => Ok(()),
         }
     }
