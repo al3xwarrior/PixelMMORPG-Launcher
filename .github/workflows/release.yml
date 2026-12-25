@@ -28,13 +28,21 @@ jobs:
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a version like 1.0.1"; exit 1; }
           [ -n "$KEY" ] || { echo "There is no signing key. Run Set Up Keys.cmd"; exit 1; }
           jq -e '.plugins.updater.pubkey != ""' src-tauri/tauri.conf.json || { echo "Push tauri.conf.json after Set Up Keys.cmd"; exit 1; }
-          if gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq '.[].tagName' | grep -qx "v$VERSION"; then
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          found=$(gh api "$releases" --paginate --jq ".[] | select(.tag_name == \"v$VERSION\") | \"\(.id) \(.draft and (.assets | length) == 0)\"")
+          read -r id empty <<< "$found"
+          if [ -z "$id" ]; then
+            # The answer has the id. Looking for it in the list right away can be too early.
+            id=$(gh api "$releases" -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" -f name="Launcher $VERSION" -F draft=true \
+              -f body="Windows: the .exe. Mac: the .dmg. Linux: the .AppImage. The other files are for the launcher itself." --jq .id)
+          elif [ "$empty" = true ]; then
+            # Left behind by a run that failed.
+            gh api -X PATCH "$releases/$id" -f target_commitish="$GITHUB_SHA" --silent
+          else
             echo "There is a release or draft v$VERSION already"; exit 1
           fi
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Launcher $VERSION" \
-            --notes "Windows: the .exe. Mac: the .dmg. Linux: the .AppImage. The other files are for the launcher itself."
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\") | .id")
-          [ -n "$id" ] && echo "release=$id" >> "$GITHUB_OUTPUT"
+          [ -n "$id" ] || { echo "GitHub didn't make the draft"; exit 1; }
+          echo "release=$id" >> "$GITHUB_OUTPUT"
   build:
     needs: prepare
     strategy:
