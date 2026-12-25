@@ -12,6 +12,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
+/// The variable the game finds the login in (its Network/Account.gd).
+const LOGIN: &str = "PIXEL_LOGIN";
 const AT_ONCE: usize = 6;
 /// A game that ends with an error within this time didn't start.
 const STARTING: Duration = Duration::from_secs(4);
@@ -270,9 +272,9 @@ impl Launcher {
         }
     }
 
-    /// Starts the game, and comes back once it is running. offline: with the profile that only exists
-    /// on this computer (the game's Network/Offline.gd).
-    pub async fn play(&self, offline: bool) -> Result<()> {
+    /// Starts the game, and comes back once it is running. options: for the game itself. login: the
+    /// token to play online with. It isn't an option, since anyone on this computer can see those.
+    pub async fn play(&self, options: &[String], login: Option<String>) -> Result<()> {
         let installed = self.state().current.context("The game isn't installed yet")?;
         let folder = self.versions().join(&installed.folder);
         let mut command = tokio::process::Command::new(folder.join(self.index(&installed)?.launch));
@@ -280,31 +282,39 @@ impl Launcher {
             .current_dir(&folder)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        if offline {
-            command.args(["--", "--offline-profile"]);
+            .stderr(Stdio::null())
+            .env_remove(LOGIN);
+        if !options.is_empty() {
+            command.arg("--").args(options);
         }
-        // An AppImage points programs at its own libraries, which the game must not use.
-        if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some() {
-            for name in [
-                "LD_LIBRARY_PATH",
-                "LD_PRELOAD",
-                "GTK_PATH",
-                "GTK_EXE_PREFIX",
-                "GTK_DATA_PREFIX",
-                "GDK_PIXBUF_MODULE_FILE",
-                "GIO_MODULE_DIR",
-                "GSETTINGS_SCHEMA_DIR",
-                "PYTHONHOME",
-                "PYTHONPATH",
-            ] {
-                command.env_remove(name);
-            }
+        if let Some(token) = login {
+            command.env(LOGIN, token);
         }
+        own_programs(command.as_std_mut());
         let mut game = command.spawn().context("Can't start the game. Try Repair")?;
         match tokio::time::timeout(STARTING, game.wait()).await {
             Ok(Ok(ended)) if !ended.success() => Err(anyhow!("The game closed right away. Try Repair")),
             _ => Ok(()),
+        }
+    }
+}
+
+/// An AppImage points programs at its own libraries, which others must not use.
+pub fn own_programs(command: &mut std::process::Command) {
+    if cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some() {
+        for name in [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "GTK_PATH",
+            "GTK_EXE_PREFIX",
+            "GTK_DATA_PREFIX",
+            "GDK_PIXBUF_MODULE_FILE",
+            "GIO_MODULE_DIR",
+            "GSETTINGS_SCHEMA_DIR",
+            "PYTHONHOME",
+            "PYTHONPATH",
+        ] {
+            command.env_remove(name);
         }
     }
 }

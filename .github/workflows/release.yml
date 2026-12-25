@@ -36,8 +36,8 @@ jobs:
             id=$(gh api "$releases" -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" -f name="Launcher $VERSION" -F draft=true \
               -f body="Windows: the .exe. Mac: the .dmg. Linux: the .AppImage. The other files are for the launcher itself." --jq .id)
           elif [ "$empty" = true ]; then
-            # Left behind by a run that failed.
-            gh api -X PATCH "$releases/$id" -f target_commitish="$GITHUB_SHA" --silent
+            # Left behind by a run that failed. GitHub forgets the tag if it isn't given again.
+            gh api -X PATCH "$releases/$id" -f tag_name="v$VERSION" -f target_commitish="$GITHUB_SHA" --silent
           else
             echo "There is a release or draft v$VERSION already"; exit 1
           fi

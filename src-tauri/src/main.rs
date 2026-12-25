@@ -1,11 +1,14 @@
 // No console window beside the launcher.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The launcher's window. src/launcher.ts calls the commands here; the work is in core.
+mod login;
 mod news;
 
+use login::{Login, Pass};
 use news::{News, Story};
-use pixel_update::{Launcher, Progress, Release, Step, platform, public_key};
+use pixel_update::{Launcher, Progress, Release, Step, own_programs, platform, public_key};
 use serde::Serialize;
+use std::process::Stdio;
 use std::sync::Mutex as Quick;
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
@@ -20,6 +23,7 @@ const NEWS: &str = "https://raw.githubusercontent.com/al3xwarrior/PixelMMORPG-Re
 const SITE: &str = "https://pixelmmorpg.duckdns.org";
 
 struct Desk {
+    login: Login,
     news: News,
     launcher: Launcher,
     release: Quick<Option<Release>>,
@@ -105,7 +109,18 @@ async fn install(desk: State<'_, Desk>, repair: bool, tell: Channel<Progress>) -
 #[tauri::command]
 async fn play(app: AppHandle, desk: State<'_, Desk>, offline: bool) -> Answer<()> {
     let _busy = desk.busy.lock().await;
-    desk.launcher.play(offline).await.map_err(problem)?;
+    let mut options = vec![];
+    let mut login = None;
+    if offline {
+        // A character that only exists on this computer (the game's Network/Offline.gd).
+        options.push("--offline-profile".into());
+    } else {
+        login = Some(desk.login.token().ok_or("Log in first")?);
+        if let Some(site) = setting("PIXEL_SITE") {
+            options.extend(["--site".into(), site]);
+        }
+    }
+    desk.launcher.play(&options, login).await.map_err(problem)?;
     app.exit(0);
     Ok(())
 }
@@ -126,10 +141,77 @@ async fn server(desk: State<'_, Desk>) -> Answer<serde_json::Value> {
     let ask = desk
         .launcher
         .client()
-        .get(format!("{SITE}/api/status"))
+        .get(format!(
+            "{}/api/status",
+            setting("PIXEL_SITE").unwrap_or(SITE.into())
+        ))
         .timeout(Duration::from_secs(8));
     let answer = async { ask.send().await?.error_for_status()?.json().await };
     answer.await.map_err(|err| err.to_string())
+}
+
+/// Who is logged in. saved: as it was last time, at once and without internet.
+#[tauri::command]
+async fn pass(desk: State<'_, Desk>, saved: bool) -> Answer<Option<Pass>> {
+    if saved {
+        return Ok(desk.login.saved());
+    }
+    desk.login.check().await.map_err(problem)
+}
+
+/// Nothing, if it was cancelled.
+#[tauri::command]
+async fn sign_in(app: AppHandle, desk: State<'_, Desk>) -> Answer<Option<Pass>> {
+    let pass = desk.login.sign_in(browse).await.map_err(problem)?;
+    if pass.is_some() {
+        show(&app);
+    }
+    Ok(pass)
+}
+
+/// The browser once more, for whoever closed the page.
+#[tauri::command(async)]
+fn sign_in_again(desk: State<Desk>) -> Answer<()> {
+    desk.login
+        .address()
+        .map_or(Ok(()), |address| browse(&address))
+        .map_err(problem)
+}
+
+#[tauri::command]
+fn cancel_sign_in(desk: State<Desk>) {
+    desk.login.cancel();
+}
+
+#[tauri::command]
+async fn sign_out(desk: State<'_, Desk>) -> Answer<()> {
+    desk.login.sign_out().await.map_err(problem)
+}
+
+/// Opens a page in the player's own browser.
+fn browse(address: &str) -> anyhow::Result<()> {
+    let opened = if cfg!(target_os = "linux") {
+        // Whichever of these programs this Linux has.
+        open::commands(address).into_iter().any(|mut command| {
+            own_programs(&mut command);
+            command
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            command.status().is_ok_and(|ended| ended.success())
+        })
+    } else {
+        open::that_detached(address).is_ok()
+    };
+    anyhow::ensure!(opened, "Couldn't open your browser");
+    Ok(())
+}
+
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
 }
 
 /// Replaces the launcher when there's a newer one, and starts that.
@@ -167,7 +249,8 @@ async fn renew(app: AppHandle, desk: State<'_, Desk>, tell: Channel<Progress>) -
     app.restart()
 }
 
-/// While developing, PIXEL_NEWEST, PIXEL_NEWS, PIXEL_FOLDER and PIXEL_KEY try out releases on this computer.
+/// While developing, PIXEL_NEWEST, PIXEL_NEWS, PIXEL_FOLDER and PIXEL_KEY try out releases on this
+/// computer, and PIXEL_SITE another website to log in to.
 fn setting(name: &str) -> Option<String> {
     if cfg!(debug_assertions) {
         std::env::var(name).ok()
@@ -180,10 +263,7 @@ fn main() {
     let context = tauri::generate_context!();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            show(app);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
@@ -201,16 +281,33 @@ fn main() {
                 None => app.path().app_local_data_dir()?.join("game"),
             };
             let newest = setting("PIXEL_NEWEST").unwrap_or(NEWEST.into());
+            let launcher = Launcher::new(folder.clone(), newest, key, platform());
             app.manage(Desk {
+                login: Login::new(
+                    folder.join("login.json"),
+                    setting("PIXEL_SITE").unwrap_or(SITE.into()),
+                    launcher.client().clone(),
+                ),
                 news: News::new(folder.join("news"), setting("PIXEL_NEWS").unwrap_or(NEWS.into())),
-                launcher: Launcher::new(folder, newest, key, platform()),
+                launcher,
                 release: Quick::default(),
                 busy: Mutex::default(),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            home, news, newest, install, play, server, renew
+            home,
+            news,
+            newest,
+            install,
+            play,
+            server,
+            renew,
+            pass,
+            sign_in,
+            sign_in_again,
+            cancel_sign_in,
+            sign_out
         ])
         .run(context)
         .expect("the launcher can't open its window");

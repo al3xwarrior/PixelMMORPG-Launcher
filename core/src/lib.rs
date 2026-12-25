@@ -9,7 +9,7 @@ mod format;
 mod install;
 
 pub use format::{Chunk, FORMAT, GameFile, Index, PlatformRef, Release, Signed, hash, public_key};
-pub use install::{Installed, Launcher, Progress, State, Step};
+pub use install::{Installed, Launcher, Progress, State, Step, own_programs};
 
 /// The build this computer needs, as releases name it.
 pub fn platform() -> &'static str {

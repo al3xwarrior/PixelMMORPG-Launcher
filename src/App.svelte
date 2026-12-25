@@ -22,6 +22,11 @@
 	let release = $state<launcher.Newest>();
 	let server = $state<launcher.Server | null>();
 	let stories = $state<launcher.Story[]>([]);
+	let pass = $state<launcher.Pass | null>(null);
+	/** Waiting for the browser. */
+	let signing = $state(false);
+	/** Just logged in, so the stamp comes down. */
+	let admitted = $state(false);
 	/** Which story is on the front page. */
 	let turned = $state(0);
 	let section = $state<'news' | 'patch'>('news');
@@ -29,6 +34,8 @@
 	/** What is being fetched, for the line below the bar. */
 	let what = $state('');
 	let problem = $state('');
+	/** What is wrong with the login. Looking for updates doesn't wipe this away. */
+	let doubt = $state('');
 	let speed = $state(0);
 	let menu = $state(false);
 	/** The slip of paper that explains the offline profile. */
@@ -48,7 +55,8 @@
 		if (phase === 'checking') return 'Checking for updates';
 		if (phase === 'starting') return 'Starting';
 		if (phase === 'absent') return release ? 'Install' : 'Try again';
-		return 'Play online';
+		if (signing) return 'Waiting for browser';
+		return pass ? 'Play online' : 'Log in with Discord';
 	});
 	const doing = $derived.by(() => {
 		if (phase === 'absent') return release ? `Version ${release.version}` : '';
@@ -138,7 +146,45 @@
 
 	function press() {
 		if (phase === 'absent') return release ? install(false) : check();
-		if (phase === 'ready') return start(false);
+		if (phase === 'ready') return pass ? start(false) : signIn();
+	}
+
+	async function signIn() {
+		if (signing) return;
+		signing = true;
+		problem = doubt = '';
+		try {
+			const got = await launcher.signIn();
+			if (got) {
+				pass = got;
+				admitted = true;
+			}
+		} catch (err) {
+			problem = `${err}`;
+		}
+		signing = false;
+	}
+
+	const complain = (err: unknown) => (problem = `${err}`);
+
+	async function signOut() {
+		problem = doubt = '';
+		pass = null;
+		admitted = false;
+		await launcher.signOut().catch(complain);
+	}
+
+	/** Shows who it was last time at once, and then whether that still works. */
+	async function remember() {
+		pass = await launcher.pass(true);
+		if (!pass) return;
+		try {
+			const now = await launcher.pass(false);
+			if (!signing) pass = now;
+		} catch (err) {
+			pass = await launcher.pass(true);
+			doubt = `${err}`;
+		}
 	}
 
 	/** The first time, it says what the offline profile is. */
@@ -183,6 +229,7 @@
 			problem = `${err}`;
 			phase = 'absent';
 		});
+		remember().catch(complain);
 		launcher.news(true).then((saved) => (stories = saved.length && !stories.length ? saved : stories), () => {});
 		launcher.news(false).then((fresh) => (stories = fresh), (err) => console.warn('No news:', err));
 		const ask = () => launcher.server().then((now) => (server = now), () => (server = null));
@@ -230,7 +277,24 @@
 					<span>{report.line}</span>
 				</div>
 			</section>
-			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+			<section class={['pass', { small: problem || doubt }]} aria-label="Press pass">
+				<h4>Press pass</h4>
+				{#if signing}
+					<p class="name blank">Awaiting signature</p>
+					<p class="line">Not let in? The page says why.</p>
+					<p class="line"><button onclick={() => launcher.signInAgain().catch(complain)}>Open again</button><button onclick={() => launcher.cancelSignIn()}>Cancel</button></p>
+				{:else if pass}
+					<p class="name">{pass.character ?? pass.username}</p>
+					<p class="line"><span>{pass.character ? `Discord: ${pass.username}` : 'New adventurer'}</span></p>
+					<p class="line"><button disabled={phase === 'starting'} onclick={signOut}>Log out</button></p>
+					<b class={['admitted', { fresh: admitted }]} aria-hidden="true">Admitted</b>
+				{:else}
+					<p class="name blank">Not signed yet</p>
+					<p class="line">To play online</p>
+					{#if phase !== 'ready'}<p class="line"><button disabled={phase === 'starting'} onclick={signIn}>Log in with Discord</button></p>{/if}
+				{/if}
+			</section>
+			{#if problem || doubt}<p class="problem" role="alert">{problem || doubt}</p>{/if}
 			{#if phase === 'working'}
 				<div class="press" role="progressbar" aria-label={what} aria-valuemin="0" aria-valuemax="100" aria-valuenow={known ? Math.round(share * 100) : undefined}>
 					<div class="done" style:width="{known ? share * 100 : 0}%"></div>
@@ -240,8 +304,8 @@
 					<img class="body" src={body} alt="" />
 				</div>
 			{:else}
-				<button class={['go', { stamp: phase === 'ready' }]} disabled={!['ready', 'absent'].includes(phase)} onclick={press}>
-					{button}{#if phase === 'ready'}<svg viewBox="0 0 8 10" aria-hidden="true"><path d="M0 0h2v1h2v1h2v2h2v2H6v2H4v1H2v1H0z" /></svg>{/if}
+				<button class={['go', { stamp: phase === 'ready', long: phase === 'ready' && !pass }]} disabled={!['ready', 'absent'].includes(phase) || (phase === 'ready' && signing)} onclick={press}>
+					{button}{#if phase === 'ready' && pass}<svg viewBox="0 0 8 10" aria-hidden="true"><path d="M0 0h2v1h2v1h2v2h2v2H6v2H4v1H2v1H0z" /></svg>{/if}
 				</button>
 			{/if}
 			<p class="doing" aria-live="polite">{doing}</p>
@@ -334,6 +398,20 @@
 	.count { display: flex; align-items: baseline; gap: 10px; min-height: 74px; padding: 6px 13px; border: 1px solid var(--ink); border-top: 0; }
 	.count strong { font: 50px/1.1 'Alfa Slab One', serif; }
 	.count > span { align-self: center; }
+	.pass { position: relative; flex: none; height: 98px; margin-top: 12px; padding: 7px 11px; rotate: -0.8deg; background: #f7ecd0; border: 2px solid var(--ink); }
+	h4 { margin: 0; font: 14px/1.3 'Alfa Slab One', serif; color: var(--red); }
+	.name { font-size: 18px; font-weight: 700; line-height: 25px; border-bottom: 1px dotted var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.name.blank { font-size: 15px; font-weight: 400; font-style: italic; color: var(--soft); }
+	.line { display: flex; gap: 14px; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--soft); }
+	.line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.line button { font-weight: 700; color: var(--ink); text-decoration: underline; }
+	.line button:hover:enabled { color: var(--red); }
+	.admitted { position: absolute; right: 8px; bottom: 7px; padding: 2px 6px 3px; font: 13px/1.2 'Alfa Slab One', serif; color: var(--good); border: 2px solid var(--good); background: #f7ecd0; rotate: -7deg; }
+	.admitted.fresh { animation: admit 300ms 150ms cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+	@keyframes admit { 0% { scale: 2.4; opacity: 0; } 75% { scale: 0.92; opacity: 1; } 100% { scale: 1; } }
+	/* Makes room for what went wrong. */
+	.pass.small { height: 56px; padding-block: 5px; }
+	.pass.small :is(h4, .line:not(:has(button))), .pass.small .admitted { display: none; }
 	.problem { margin-top: 10px; font-size: 13px; line-height: 1.3; color: var(--red); }
 	.go {
 		margin-top: auto;
@@ -345,6 +423,7 @@
 		box-shadow: 0 0 0 4px var(--red);
 		margin-inline: 4px;
 	}
+	.go.long { font-size: 20px; }
 	.go svg { height: 20px; margin-left: 12px; fill: currentColor; vertical-align: -1px; }
 	.go:hover:enabled { background: #c22835; box-shadow: 0 0 0 4px #c22835; }
 	.go:active:enabled { scale: 0.98; }
@@ -399,5 +478,5 @@
 	.options button:hover:enabled { background: #5b3220; }
 	.options button:disabled { opacity: 0.45; }
 	.options p { font-size: 13px; opacity: 0.75; }
-	@media (prefers-reduced-motion: reduce) { .stamp, nav, .slip, .skull.lost { animation: none; } }
+	@media (prefers-reduced-motion: reduce) { .stamp, .admitted.fresh, nav, .slip, .skull.lost { animation: none; } }
 </style>

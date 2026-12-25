@@ -22,7 +22,7 @@ npm install
 npm run tauri dev
 ```
 
-A development build never updates itself. It reads four settings from the environment, to try releases from somewhere else: `PIXEL_NEWEST` (address of a `game.json`), `PIXEL_KEY` (the public key it is signed with), `PIXEL_NEWS` (address of a folder with a `news.json`) and `PIXEL_FOLDER` (where to install).
+A development build never updates itself. It reads five settings from the environment, to try releases from somewhere else: `PIXEL_NEWEST` (address of a `game.json`), `PIXEL_KEY` (the public key it is signed with), `PIXEL_NEWS` (address of a folder with a `news.json`), `PIXEL_FOLDER` (where to install) and `PIXEL_SITE` (the website to log in to, such as `http://127.0.0.1:5173` with the backend's Run Local).
 
 Checks: `cargo test --workspace` and `npm run check`.
 
