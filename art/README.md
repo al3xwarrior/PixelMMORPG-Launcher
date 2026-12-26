@@ -10,4 +10,4 @@ godot --path . --windowed --resolution 1280x900 -s ../Launcher/art/Photo.gd -- O
 python ../Launcher/art/finish.py OUT
 ```
 
-The results are in `src/art`. `icon.png` in `src-tauri` is a cut-out of the game's menu; `npx tauri icon src-tauri/icon.png` makes every size of it.
+The results are in `src/art`. The logo (`src/logo`) and every icon in `src-tauri` come from `Models/Logo/draw.py`, which copies them here. Don't use `npx tauri icon`: the small ones are drawn by themselves, and it would blur them.

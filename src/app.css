@@ -1,3 +1,6 @@
+@font-face { font-family: GeoFont; src: url('./fonts/GeoFont-Regular.otf'); }
+@font-face { font-family: GeoFont; font-weight: 700; src: url('./fonts/GeoFont-Bold.otf'); }
+@font-face { font-family: GeoFont; font-style: italic; src: url('./fonts/GeoFont-Italic.otf'); }
 :root {
 	--ink: #1b2136;
 	--soft: #5b5348;
@@ -6,7 +9,7 @@
 	--paper: #efe0bf;
 	--good: #2f8a3c;
 	color-scheme: light;
-	font: 15px/1.4 'Bitter', Georgia, serif;
+	font: 15px/1.4 GeoFont, sans-serif;
 	color: var(--ink);
 	background: #54301f;
 }

@@ -279,6 +279,9 @@ async fn code(door: &TcpListener) -> Result<String> {
     }
 }
 
+/// The launcher's font, for the page your browser ends on.
+const FONT: &[u8] = include_bytes!("../../src/fonts/GeoFont-Regular.otf");
+
 async fn greet(mut guest: TcpStream) -> Result<Option<String>> {
     let mut heard = vec![];
     let listen = async {
@@ -295,9 +298,11 @@ async fn greet(mut guest: TcpStream) -> Result<Option<String>> {
         Some(_) => ("200 OK", "You're logged in. Go back to the launcher!"),
         None => ("404 Not Found", "Nothing here."),
     };
+    let font = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, FONT);
     let page = format!(
-        "<!doctype html><meta charset=utf-8><title>PixelMMORPG</title>\
-         <body style='font:20px Georgia,serif;text-align:center;padding-top:20vh;color:#1b2136;background:#efe0bf'>{text}"
+        "<!doctype html><meta charset=utf-8><title>Veywind</title>\
+         <style>@font-face{{font-family:GeoFont;src:url(data:font/otf;base64,{font})}}</style>\
+         <body style='font:20px GeoFont,sans-serif;text-align:center;padding-top:20vh;color:#1b2136;background:#efe0bf'>{text}"
     );
     let answer = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{page}",

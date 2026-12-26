@@ -79,6 +79,6 @@
 
 	/* The back page, upside down for whoever holds it, so the right way up here. */
 	.print { position: absolute; inset: 24px 40px calc(50% + 24px); columns: 3; column-gap: 26px; column-rule: 1px solid #1b213666; rotate: 0deg; }
-	.print b { display: block; font: 24px/1.05 'Alfa Slab One'; margin-bottom: 8px; break-inside: avoid; }
+	.print b { display: block; font: 700 24px/1.05 GeoFont; margin-bottom: 8px; break-inside: avoid; }
 	.print i { display: block; height: 150px; margin-bottom: 10px; break-inside: avoid; opacity: 0.42; background: repeating-linear-gradient(var(--ink) 0 2px, transparent 2px 9px); }
 </style>

@@ -1,4 +1,4 @@
-# PixelMMORPG launcher
+# Veywind launcher
 
 Installs the game, keeps it and itself up to date, and starts it. Windows, macOS and Linux. [Tauri](https://tauri.app): Rust, with a small Svelte window.
 
@@ -26,4 +26,4 @@ A development build never updates itself. It reads five settings from the enviro
 
 Checks: `cargo test --workspace` and `npm run check`.
 
-The fonts are UnifrakturCook, Alfa Slab One and Bitter, all under the SIL Open Font License.
+The font is [GeoFont](https://github.com/Xetheon/GeoFont) by Xetheon, under the SIL Open Font License (`public/GeoFont-license.txt`). The game uses the same one.

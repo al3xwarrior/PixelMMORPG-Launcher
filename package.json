@@ -10,9 +10,6 @@
 		"tauri": "tauri"
 	},
 	"dependencies": {
-		"@fontsource/alfa-slab-one": "^5.3.1",
-		"@fontsource/bitter": "^5.3.1",
-		"@fontsource/unifrakturcook": "^5.3.1",
 		"@tauri-apps/api": "^2.13.0"
 	},
 	"devDependencies": {

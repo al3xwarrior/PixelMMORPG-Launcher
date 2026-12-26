@@ -6,6 +6,7 @@
 	import skull from './art/Skull.webp';
 	import { fit } from './fit.ts';
 	import * as launcher from './launcher.ts';
+	import Logo from './Logo.svelte';
 	import Newspaper from './Newspaper.svelte';
 	import Table from './Table.svelte';
 
@@ -38,6 +39,8 @@
 	let doubt = $state('');
 	let speed = $state(0);
 	let menu = $state(false);
+	/** What looking for updates from the menu came to. */
+	let found = $state('');
 	/** The slip of paper that explains the offline profile. */
 	let slip = $state(false);
 	let paper = $state<'waiting' | 'flying' | 'opening' | 'open'>('waiting');
@@ -96,7 +99,9 @@
 		measured = { at: 0, done: 0 };
 	}
 
+	/** Whether it could also look for a new launcher. */
 	async function check() {
+		let looked = true;
 		phase = 'checking';
 		begin('Updating the launcher');
 		home = await launcher.home();
@@ -107,17 +112,41 @@
 			await launcher.renew((now) => {
 				phase = 'working';
 				tell(now);
-			}).catch((err) => console.warn('No launcher update:', err));
+			}).catch((err) => {
+				looked = false;
+				console.warn('No launcher update:', err);
+			});
 			phase = 'checking';
 			release = await looking;
 		} catch (err) {
 			problem = home.installed ? `${err}. You can still play the version you have.` : `${err}`;
 			phase = home.installed ? 'ready' : 'absent';
-			return;
+			return looked;
 		}
 		if (!release.outdated) phase = 'ready';
 		else if (home.installed) await install(false);
 		else phase = 'absent';
+		return looked;
+	}
+
+	/** From the menu, which says how it went. An update starts by itself, as when opening. */
+	async function look() {
+		found = '';
+		try {
+			const looked = await check();
+			if (problem) found = "That didn't work";
+			else if (phase === 'absent') found = `Version ${release?.version} is ready to install`;
+			else found = looked ? 'Everything is up to date' : "The game is up to date. Couldn't check the launcher";
+		} catch (err) {
+			problem = `${err}`;
+			found = "That didn't work";
+			phase = home?.installed ? 'ready' : 'absent';
+		}
+	}
+
+	function toggleMenu() {
+		menu = !menu;
+		found = '';
 	}
 
 	async function install(repair: boolean) {
@@ -253,6 +282,7 @@
 
 {#snippet page()}
 	<header>
+		<div class="logo"><Logo /></div>
 		<svg class="castle" viewBox="0 0 17 13" aria-hidden="true"><path d="M0 5h1v1h1V5h1v1h1V5h1v3h1V3h1v1h1V3h1v1h1V3h1v5h1V5h1v1h1V5h1v1h1V5h1v8h-6v-3H7v3H0zM8 0h4v2H9v1H8z" /></svg>
 		<h1>The Daily Dungeon</h1>
 		<p class="dateline"><span>{today}</span><span>{home?.installed ? `Edition ${home.installed}` : 'First edition'}</span><span>Price: one gold coin</span></p>
@@ -353,31 +383,33 @@
 {/if}
 
 <div class="bar">
-	<button aria-label="Options" aria-expanded={menu} onclick={() => (menu = !menu)}><svg viewBox="0 0 12 12"><path d="M5 0h2v2h1V1h2v1h1v2h-1v1h2v2h-2v1h1v2h-1v1H8v-1H7v2H5v-2H4v1H2v-1H1V8h1V7H0V5h2V4H1V2h1V1h2v1h1zm0 4v1H4v2h1v1h2V7h1V5H7V4z" fill-rule="evenodd" /></svg></button>
+	<button aria-label="Options" aria-expanded={menu} onclick={toggleMenu}><svg viewBox="0 0 12 12"><path d="M5 0h2v2h1V1h2v1h1v2h-1v1h2v2h-2v1h1v2h-1v1H8v-1H7v2H5v-2H4v1H2v-1H1V8h1V7H0V5h2V4H1V2h1V1h2v1h1zm0 4v1H4v2h1v1h2V7h1V5H7V4z" fill-rule="evenodd" /></svg></button>
 	<button aria-label="Minimize" onclick={() => own.minimize()}><svg viewBox="0 0 12 12"><path d="M1 5h10v2H1z" /></svg></button>
 	<button aria-label="Close" onclick={() => own.close()}><svg viewBox="0 0 12 12"><path d="M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z" /></svg></button>
 </div>
 {#if menu}
 	<div class="options">
+		<button disabled={!['ready', 'absent'].includes(phase) || signing} onclick={look}>Check for updates<small aria-live="polite">{phase === 'checking' ? 'Checking' : found || 'For the game and the launcher'}</small></button>
 		<button disabled={phase !== 'ready' || !release} onclick={() => install(true)}>Repair game</button>
 		<button onclick={toggleThrow}>{still ? 'Throw the paper when opening' : "Don't throw the paper"}</button>
 		{#if home?.directx}
 			<button onclick={toggleGraphics}>Graphics: {directx ? 'DirectX 12' : 'Vulkan'}<small>{directx ? 'Switch to Vulkan' : "Game won't start? Switch to DirectX 12"}</small></button>
 		{/if}
-		{#if home}<p>Launcher {home.launcher}</p>{/if}
+		<p>{#if home}Launcher {home.launcher}{/if}<small>Font: GeoFont by Xetheon</small></p>
 	</div>
 {/if}
 
 <style>
 	header { position: absolute; left: 34px; right: 34px; top: 14px; height: 98px; text-align: center; }
-	.castle { position: absolute; left: 50%; top: -1px; width: 34px; margin-left: -17px; fill: var(--red); }
-	h1 { font: 700 60px/1 'UnifrakturCook', serif; padding-top: 19px; }
+	.logo { position: absolute; left: -14px; top: -10px; }
+	.castle { position: absolute; left: calc(50% + 105px); top: -1px; width: 34px; margin-left: -17px; fill: var(--red); }
+	h1 { font: 700 50px/1 GeoFont; padding: 25px 0 0 210px; }
 	.dateline {
 		position: absolute;
 		inset: auto 0 0;
 		display: flex;
 		justify-content: space-between;
-		padding: 0 4px;
+		padding: 0 4px 0 212px;
 		font-size: 12px;
 		line-height: 18px;
 		border: solid var(--ink);
@@ -386,7 +418,7 @@
 	.columns { position: absolute; inset: 122px 34px 30px; display: grid; grid-template-columns: 1fr 268px; gap: 33px; }
 	.columns::before { content: ''; position: absolute; right: 284px; top: 2px; bottom: 0; width: 1px; background: var(--ink); }
 	article { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-	.headline { height: 92px; flex: none; font-family: 'Alfa Slab One', serif; font-weight: 400; line-height: 0.98; text-transform: uppercase; text-wrap: balance; overflow: hidden; }
+	.headline { height: 92px; flex: none; font-weight: 700; line-height: 0.98; text-transform: uppercase; text-wrap: balance; overflow: hidden; }
 	.headline.short { height: 50px; text-transform: none; }
 	.photo { flex: 1; min-height: 0; margin: 8px 0; border: 2px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 2px; overflow: hidden; }
 	.photo img { width: 100%; height: 100%; object-fit: cover; display: block; filter: sepia(0.18) contrast(1.03); }
@@ -407,17 +439,17 @@
 	.live::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--red); }
 	.live.up::before { background: #37b04a; }
 	.count { display: flex; align-items: baseline; gap: 10px; min-height: 74px; padding: 6px 13px; border: 1px solid var(--ink); border-top: 0; }
-	.count strong { font: 50px/1.1 'Alfa Slab One', serif; }
+	.count strong { font: 700 50px/1.1 GeoFont; }
 	.count > span { align-self: center; }
 	.pass { position: relative; flex: none; height: 98px; margin-top: 12px; padding: 7px 11px; rotate: -0.8deg; background: #f7ecd0; border: 2px solid var(--ink); }
-	h4 { margin: 0; font: 14px/1.3 'Alfa Slab One', serif; color: var(--red); }
+	h4 { margin: 0; font: 700 14px/1.3 GeoFont; color: var(--red); }
 	.name { font-size: 18px; font-weight: 700; line-height: 25px; border-bottom: 1px dotted var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.name.blank { font-size: 15px; font-weight: 400; font-style: italic; color: var(--soft); }
 	.line { display: flex; gap: 14px; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--soft); }
 	.line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.line button { font-weight: 700; color: var(--ink); text-decoration: underline; }
 	.line button:hover:enabled { color: var(--red); }
-	.admitted { position: absolute; right: 8px; bottom: 7px; padding: 2px 6px 3px; font: 13px/1.2 'Alfa Slab One', serif; color: var(--good); border: 2px solid var(--good); background: #f7ecd0; rotate: -7deg; }
+	.admitted { position: absolute; right: 8px; bottom: 7px; padding: 2px 6px 3px; font: 700 13px/1.2 GeoFont; color: var(--good); border: 2px solid var(--good); background: #f7ecd0; rotate: -7deg; }
 	.admitted.fresh { animation: admit 300ms 150ms cubic-bezier(0.5, 0, 0.9, 0.6) both; }
 	@keyframes admit { 0% { scale: 2.4; opacity: 0; } 75% { scale: 0.92; opacity: 1; } 100% { scale: 1; } }
 	/* Makes room for what went wrong. */
@@ -427,7 +459,7 @@
 	.go {
 		margin-top: auto;
 		height: 74px;
-		font: 25px/1 'Alfa Slab One', serif;
+		font: 700 25px/1 GeoFont;
 		color: #fdeed0;
 		background: var(--red);
 		border: 3px double #fdeed0;
@@ -472,7 +504,7 @@
 	.veil { position: absolute; inset: 0; display: grid; place-items: center; background: #1a0a0580; }
 	.slip { width: 460px; padding: 26px 30px 24px; rotate: 1.2deg; background: #f7ecd0; box-shadow: 5px 8px 0 #1a0a0566; animation: slap 220ms cubic-bezier(0.2, 0.8, 0.4, 1); }
 	@keyframes slap { 0% { transform: translateY(-50px) scale(1.25) rotate(5deg); opacity: 0; } }
-	.slip h2 { font: 24px/1.15 'Alfa Slab One', serif; margin-bottom: 12px; }
+	.slip h2 { font: 700 24px/1.15 GeoFont; margin-bottom: 12px; }
 	.slip p { margin-bottom: 10px; }
 	.answers { display: flex; gap: 12px; margin-top: 18px; }
 	.answers button { padding: 9px 20px 10px; font-weight: 700; border: 2px solid var(--ink); }
@@ -484,7 +516,7 @@
 	.bar svg { width: 16px; fill: #f3e4c4; }
 	.bar button:hover { background: #5b3220; }
 	.bar button:last-child:hover { background: var(--red); }
-	.options { position: absolute; right: 0; top: 34px; width: 250px; padding: 6px 0 8px; color: #f3e4c4; background: #1f0f09f2; }
+	.options { position: absolute; right: 0; top: 34px; width: 285px; padding: 6px 0 8px; color: #f3e4c4; background: #1f0f09f2; }
 	.options button, .options p { display: block; width: 100%; padding: 7px 16px; text-align: left; }
 	.options small { display: block; font-size: 12px; opacity: 0.75; }
 	.options button:hover:enabled { background: #5b3220; }

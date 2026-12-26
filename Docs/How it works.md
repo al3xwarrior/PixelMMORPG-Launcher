@@ -11,6 +11,8 @@ Without internet, or when GitHub is down, you can still play the version you hav
 
 **Play offline** starts the game with `--offline-profile`, a character that only exists on this computer. The first time, the launcher explains that.
 
+**Check for updates** in the gear does steps 1 to 3 again without reopening the launcher, and says so if there was nothing new.
+
 On Windows the gear can switch the game from Vulkan to DirectX 12 (`--rendering-driver d3d12`), for PCs where Vulkan doesn't work. It counts for online and offline.
 
 The paper is thrown while all this is going on, so it costs no time. A click or a key skips it, and the gear can turn it off.

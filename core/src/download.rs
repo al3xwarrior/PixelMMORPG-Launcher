@@ -12,7 +12,7 @@ const GAP: u64 = 128 << 10;
 
 pub fn client() -> Client {
     Client::builder()
-        .user_agent(concat!("PixelMMORPG-Launcher/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Veywind-Launcher/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(10))
         // For each read, not the whole download: slow internet is fine, a dead connection isn't.
         .read_timeout(Duration::from_secs(20))
