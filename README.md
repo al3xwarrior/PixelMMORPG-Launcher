@@ -1,6 +1,6 @@
 # Veywind launcher
 
-Downloads for Windows, Mac and Linux are under [Releases](https://github.com/al3xwarrior/PixelMMORPG-Launcher/releases/latest).
+Downloads for Windows, Mac and Linux are under [Releases](https://github.com/al3xwarrior/Veywind-Launcher/releases/latest).
 
 - Windows: the `.exe`
 - Mac: the `.dmg`
